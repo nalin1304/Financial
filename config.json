@@ -1,0 +1,22 @@
+{
+    "database": {
+        "path": "financial_advisor.db",
+        "backup_interval": 24
+    },
+    "voice": {
+        "language": "en",
+        "rate": 150,
+        "volume": 0.8,
+        "enabled": true
+    },
+    "ui": {
+        "theme": "clam",
+        "font_size": 12,
+        "fullscreen": false
+    },
+    "features": {
+        "voice_enabled": true,
+        "offline_mode": true,
+        "multi_language": true
+    }
+}
