@@ -1,0 +1,261 @@
+[
+  {
+    "product_id": "prod-0001",
+    "provider": "Grameena Bank",
+    "product_type": "rd",
+    "product_name": "Rural Recurring Deposit",
+    "tenor_months": 12,
+    "min_amount": 100,
+    "max_amount": 100000,
+    "interest_rate": 0.065,
+    "risks": ["inflation_risk"],
+    "eligibility": {
+      "age_min": 18,
+      "age_max": 65,
+      "kyc_tier": 1
+    },
+    "features": ["flexible_deposit", "premature_withdrawal"],
+    "description": "Monthly recurring deposit for rural households with seasonal income",
+    "terms_url": "https://grameenabank.in/rd-terms",
+    "metadata": {
+      "tag": "rural-special",
+      "recommended_for": ["seasonal_income", "low_digital_literacy"],
+      "language_support": ["hi", "bn", "mr"]
+    },
+    "is_active": true,
+    "priority": 10,
+    "last_checked": "2025-10-20T07:00:00Z"
+  },
+  {
+    "product_id": "prod-0002",
+    "provider": "SHG Network - Jaunpur",
+    "product_type": "savings",
+    "product_name": "SHG Rotating Savings",
+    "tenor_months": 6,
+    "min_amount": 50,
+    "max_amount": 5000,
+    "interest_rate": 0.07,
+    "risks": ["group_default_risk"],
+    "eligibility": {
+      "age_min": 18,
+      "gender": "female",
+      "trust_network": ["SHG"]
+    },
+    "features": ["community_based", "no_paperwork", "peer_support"],
+    "description": "Community-based savings through Self-Help Groups",
+    "metadata": {
+      "tag": "community",
+      "recommended_for": ["women", "low_income", "trust_based"]
+    },
+    "is_active": true,
+    "priority": 5,
+    "last_checked": "2025-10-25T10:00:00Z"
+  },
+  {
+    "product_id": "prod-0003",
+    "provider": "India Post Payments Bank",
+    "product_type": "fd",
+    "product_name": "Post Office Time Deposit",
+    "tenor_months": 60,
+    "min_amount": 1000,
+    "max_amount": 500000,
+    "interest_rate": 0.075,
+    "risks": [],
+    "eligibility": {
+      "age_min": 18,
+      "kyc_tier": 2
+    },
+    "features": ["govt_backed", "tax_benefit_80c", "high_interest"],
+    "description": "Government-backed 5-year time deposit with tax benefits",
+    "terms_url": "https://ippb.gov.in/td-scheme",
+    "metadata": {
+      "tag": "govt-scheme",
+      "recommended_for": ["long_term", "risk_averse", "tax_saving"]
+    },
+    "is_active": true,
+    "priority": 15,
+    "last_checked": "2025-10-28T12:00:00Z"
+  },
+  {
+    "product_id": "prod-0004",
+    "provider": "Bajaj Finance",
+    "product_type": "fd",
+    "product_name": "Bajaj Finance Fixed Deposit",
+    "tenor_months": 36,
+    "min_amount": 25000,
+    "max_amount": 10000000,
+    "interest_rate": 0.085,
+    "risks": ["credit_risk"],
+    "eligibility": {
+      "age_min": 18,
+      "kyc_tier": 2,
+      "income_min": 15000
+    },
+    "features": ["high_interest", "monthly_payout_option", "auto_renewal"],
+    "description": "High-interest fixed deposit for 3 years from NBFC",
+    "terms_url": "https://bajajfinserv.in/fd",
+    "metadata": {
+      "tag": "high-return",
+      "recommended_for": ["medium_income", "higher_risk_appetite"]
+    },
+    "is_active": true,
+    "priority": 20,
+    "last_checked": "2025-10-30T08:00:00Z"
+  },
+  {
+    "product_id": "prod-0005",
+    "provider": "PMJDY - Govt of India",
+    "product_type": "savings",
+    "product_name": "Jan Dhan Savings Account",
+    "tenor_months": null,
+    "min_amount": 0,
+    "max_amount": null,
+    "interest_rate": 0.04,
+    "risks": [],
+    "eligibility": {
+      "age_min": 10,
+      "kyc_tier": 1
+    },
+    "features": ["zero_balance", "rupay_card", "overdraft_facility", "insurance_cover"],
+    "description": "Zero-balance savings account with government insurance",
+    "terms_url": "https://pmjdy.gov.in",
+    "metadata": {
+      "tag": "govt-scheme",
+      "recommended_for": ["first_time_banking", "low_income"]
+    },
+    "is_active": true,
+    "priority": 1,
+    "last_checked": "2025-11-01T06:00:00Z"
+  },
+  {
+    "product_id": "prod-0006",
+    "provider": "LIC India",
+    "product_type": "insurance",
+    "product_name": "Jeevan Suraksha (Term)",
+    "tenor_months": 120,
+    "min_amount": 500,
+    "max_amount": 10000,
+    "interest_rate": null,
+    "risks": [],
+    "eligibility": {
+      "age_min": 18,
+      "age_max": 55,
+      "kyc_tier": 2
+    },
+    "features": ["life_cover", "accidental_death_benefit", "tax_benefit"],
+    "description": "Affordable term life insurance for rural families",
+    "terms_url": "https://licindia.in/jeevan-suraksha",
+    "metadata": {
+      "tag": "insurance",
+      "recommended_for": ["family_protection", "breadwinner"],
+      "coverage_amount": 500000
+    },
+    "is_active": true,
+    "priority": 25,
+    "last_checked": "2025-10-29T09:00:00Z"
+  },
+  {
+    "product_id": "prod-0007",
+    "provider": "National Pension System",
+    "product_type": "pension",
+    "product_name": "NPS Swavalamban",
+    "tenor_months": null,
+    "min_amount": 1000,
+    "max_amount": null,
+    "interest_rate": null,
+    "risks": ["market_risk"],
+    "eligibility": {
+      "age_min": 18,
+      "age_max": 40,
+      "kyc_tier": 2
+    },
+    "features": ["retirement_corpus", "tax_benefit_80c", "govt_contribution"],
+    "description": "Pension scheme for unorganized sector with govt co-contribution",
+    "terms_url": "https://npscra.nsdl.co.in",
+    "metadata": {
+      "tag": "pension",
+      "recommended_for": ["retirement_planning", "long_term"]
+    },
+    "is_active": true,
+    "priority": 30,
+    "last_checked": "2025-10-27T11:00:00Z"
+  },
+  {
+    "product_id": "prod-0008",
+    "provider": "State Bank of India",
+    "product_type": "loan",
+    "product_name": "Kisan Credit Card",
+    "tenor_months": 12,
+    "min_amount": 10000,
+    "max_amount": 300000,
+    "interest_rate": 0.07,
+    "risks": ["debt_risk"],
+    "eligibility": {
+      "age_min": 18,
+      "occupation": "farmer",
+      "kyc_tier": 2
+    },
+    "features": ["crop_loan", "flexible_repayment", "interest_subvention"],
+    "description": "Crop loan for farmers with flexible repayment",
+    "terms_url": "https://sbi.co.in/kisan-credit-card",
+    "metadata": {
+      "tag": "loan",
+      "recommended_for": ["farmers", "seasonal_income"]
+    },
+    "is_active": true,
+    "priority": 40,
+    "last_checked": "2025-10-26T07:30:00Z"
+  },
+  {
+    "product_id": "prod-0009",
+    "provider": "Atal Pension Yojana",
+    "product_type": "pension",
+    "product_name": "APY - Atal Pension",
+    "tenor_months": null,
+    "min_amount": 210,
+    "max_amount": 1454,
+    "interest_rate": null,
+    "risks": [],
+    "eligibility": {
+      "age_min": 18,
+      "age_max": 40,
+      "kyc_tier": 2
+    },
+    "features": ["guaranteed_pension", "govt_backed", "tax_benefit"],
+    "description": "Guaranteed pension of ₹1000-5000/month after age 60",
+    "terms_url": "https://npscra.nsdl.co.in/apy",
+    "metadata": {
+      "tag": "govt-scheme",
+      "recommended_for": ["retirement", "guaranteed_income"],
+      "pension_amount_monthly": 5000
+    },
+    "is_active": true,
+    "priority": 12,
+    "last_checked": "2025-11-01T08:00:00Z"
+  },
+  {
+    "product_id": "prod-0010",
+    "provider": "HDFC Bank",
+    "product_type": "rd",
+    "product_name": "SmartSave Recurring Deposit",
+    "tenor_months": 24,
+    "min_amount": 500,
+    "max_amount": 100000,
+    "interest_rate": 0.06,
+    "risks": ["inflation_risk"],
+    "eligibility": {
+      "age_min": 18,
+      "kyc_tier": 2
+    },
+    "features": ["auto_debit", "online_access", "premature_withdrawal"],
+    "description": "Digital recurring deposit with auto-debit facility",
+    "terms_url": "https://hdfcbank.com/rd",
+    "metadata": {
+      "tag": "digital",
+      "recommended_for": ["regular_income", "medium_digital_literacy"]
+    },
+    "is_active": true,
+    "priority": 18,
+    "last_checked": "2025-10-31T10:00:00Z"
+  }
+]

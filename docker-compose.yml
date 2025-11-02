@@ -1,0 +1,349 @@
+version: '3.8'
+
+# GramAdvisor Local Development Stack
+# Services: PostgreSQL, Redis, MinIO, MLflow, Kafka, API, Web
+
+services:
+  # ===========================================================================
+  # DATABASE
+  # ===========================================================================
+  postgres:
+    image: postgres:15-alpine
+    container_name: gramadvisor-postgres
+    environment:
+      POSTGRES_DB: gramadvisor
+      POSTGRES_USER: gram_user
+      POSTGRES_PASSWORD: gram_pass_dev_only
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gram_user -d gramadvisor"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - gramadvisor-network
+
+  # ===========================================================================
+  # CACHE
+  # ===========================================================================
+  redis:
+    image: redis:7-alpine
+    container_name: gramadvisor-redis
+    command: redis-server --requirepass redis_pass_dev_only --maxmemory 512mb --maxmemory-policy allkeys-lru
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "--raw", "incr", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - gramadvisor-network
+
+  # ===========================================================================
+  # OBJECT STORAGE (S3-compatible)
+  # ===========================================================================
+  minio:
+    image: minio/minio:latest
+    container_name: gramadvisor-minio
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin123
+    command: server /data --console-address ":9001"
+    ports:
+      - "9000:9000"   # API
+      - "9001:9001"   # Console
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+    networks:
+      - gramadvisor-network
+
+  # Create default bucket
+  minio-setup:
+    image: minio/mc:latest
+    container_name: gramadvisor-minio-setup
+    depends_on:
+      - minio
+    entrypoint: >
+      /bin/sh -c "
+      sleep 5;
+      /usr/bin/mc alias set myminio http://minio:9000 minioadmin minioadmin123;
+      /usr/bin/mc mb myminio/gramadvisor-models || true;
+      /usr/bin/mc mb myminio/gramadvisor-datasets || true;
+      /usr/bin/mc mb myminio/gramadvisor-artifacts || true;
+      /usr/bin/mc policy set download myminio/gramadvisor-models;
+      echo 'MinIO buckets created successfully';
+      "
+    networks:
+      - gramadvisor-network
+
+  # ===========================================================================
+  # ML EXPERIMENT TRACKING
+  # ===========================================================================
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.8.0
+    container_name: gramadvisor-mlflow
+    environment:
+      MLFLOW_BACKEND_STORE_URI: postgresql://gram_user:gram_pass_dev_only@postgres:5432/gramadvisor
+      MLFLOW_S3_ENDPOINT_URL: http://minio:9000
+      AWS_ACCESS_KEY_ID: minioadmin
+      AWS_SECRET_ACCESS_KEY: minioadmin123
+    command: >
+      mlflow server
+      --backend-store-uri postgresql://gram_user:gram_pass_dev_only@postgres:5432/gramadvisor
+      --default-artifact-root s3://gramadvisor-models/mlruns
+      --host 0.0.0.0
+      --port 5000
+    ports:
+      - "5000:5000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    networks:
+      - gramadvisor-network
+
+  # ===========================================================================
+  # MESSAGE QUEUE (Lightweight Kafka alternative)
+  # ===========================================================================
+  redpanda:
+    image: docker.redpanda.com/vectorized/redpanda:v23.2.1
+    container_name: gramadvisor-redpanda
+    command:
+      - redpanda
+      - start
+      - --smp 1
+      - --memory 1G
+      - --reserve-memory 0M
+      - --overprovisioned
+      - --node-id 0
+      - --kafka-addr PLAINTEXT://0.0.0.0:29092,OUTSIDE://0.0.0.0:9092
+      - --advertise-kafka-addr PLAINTEXT://redpanda:29092,OUTSIDE://localhost:9092
+    ports:
+      - "9092:9092"   # Kafka API
+      - "9644:9644"   # Admin API
+    volumes:
+      - redpanda_data:/var/lib/redpanda/data
+    networks:
+      - gramadvisor-network
+
+  # ===========================================================================
+  # AIRFLOW (ML Pipeline Orchestration)
+  # ===========================================================================
+  airflow-init:
+    image: apache/airflow:2.7.2-python3.10
+    container_name: gramadvisor-airflow-init
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://gram_user:gram_pass_dev_only@postgres:5432/gramadvisor
+      AIRFLOW__CORE__FERNET_KEY: '81HqDtbqAywKSOumSha3BhWNOdQ26slT6K0YaZeZyPs='
+      AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
+      _AIRFLOW_DB_UPGRADE: 'true'
+      _AIRFLOW_WWW_USER_CREATE: 'true'
+      _AIRFLOW_WWW_USER_USERNAME: admin
+      _AIRFLOW_WWW_USER_PASSWORD: admin
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - ./ml:/opt/airflow/ml
+      - airflow_logs:/opt/airflow/logs
+    networks:
+      - gramadvisor-network
+
+  airflow-scheduler:
+    image: apache/airflow:2.7.2-python3.10
+    container_name: gramadvisor-airflow-scheduler
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://gram_user:gram_pass_dev_only@postgres:5432/gramadvisor
+      AIRFLOW__CORE__FERNET_KEY: '81HqDtbqAywKSOumSha3BhWNOdQ26slT6K0YaZeZyPs='
+      AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
+    command: scheduler
+    depends_on:
+      - airflow-init
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - ./ml:/opt/airflow/ml
+      - airflow_logs:/opt/airflow/logs
+    networks:
+      - gramadvisor-network
+
+  airflow-webserver:
+    image: apache/airflow:2.7.2-python3.10
+    container_name: gramadvisor-airflow-webserver
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://gram_user:gram_pass_dev_only@postgres:5432/gramadvisor
+      AIRFLOW__CORE__FERNET_KEY: '81HqDtbqAywKSOumSha3BhWNOdQ26slT6K0YaZeZyPs='
+      AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
+    command: webserver
+    ports:
+      - "8080:8080"
+    depends_on:
+      - airflow-init
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - ./ml:/opt/airflow/ml
+      - airflow_logs:/opt/airflow/logs
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    networks:
+      - gramadvisor-network
+
+  # ===========================================================================
+  # BACKEND API (FastAPI)
+  # ===========================================================================
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    container_name: gramadvisor-api
+    environment:
+      DATABASE_URL: postgresql://gram_user:gram_pass_dev_only@postgres:5432/gramadvisor
+      REDIS_URL: redis://:redis_pass_dev_only@redis:6379/0
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin123
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      KAFKA_BOOTSTRAP_SERVERS: redpanda:29092
+      JWT_SECRET_KEY: dev_secret_key_change_in_production
+      ENVIRONMENT: development
+      LOG_LEVEL: DEBUG
+    command: uvicorn api.main:app --host 0.0.0.0 --port 8000 --reload
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./api:/app/api
+      - ./ml:/app/ml
+      - ./data:/app/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - gramadvisor-network
+
+  # ===========================================================================
+  # WEB APP (PWA - React)
+  # ===========================================================================
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile.dev
+    container_name: gramadvisor-web
+    environment:
+      REACT_APP_API_URL: http://localhost:8000/v1
+      REACT_APP_ENVIRONMENT: development
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./web/src:/app/src
+      - ./web/public:/app/public
+    networks:
+      - gramadvisor-network
+
+  # ===========================================================================
+  # MONITORING - Prometheus
+  # ===========================================================================
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: gramadvisor-prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./ops/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    networks:
+      - gramadvisor-network
+
+  # ===========================================================================
+  # MONITORING - Grafana
+  # ===========================================================================
+  grafana:
+    image: grafana/grafana:latest
+    container_name: gramadvisor-grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_INSTALL_PLUGINS: grafana-piechart-panel
+    ports:
+      - "3001:3000"
+    volumes:
+      - ./ops/monitoring/grafana:/etc/grafana/provisioning
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    networks:
+      - gramadvisor-network
+
+# =============================================================================
+# VOLUMES
+# =============================================================================
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+  minio_data:
+    driver: local
+  redpanda_data:
+    driver: local
+  airflow_logs:
+    driver: local
+  prometheus_data:
+    driver: local
+  grafana_data:
+    driver: local
+
+# =============================================================================
+# NETWORKS
+# =============================================================================
+networks:
+  gramadvisor-network:
+    driver: bridge
+
+# =============================================================================
+# USAGE
+# =============================================================================
+# Start all services:
+#   docker-compose up -d
+#
+# View logs:
+#   docker-compose logs -f api
+#
+# Stop all services:
+#   docker-compose down
+#
+# Reset everything (including data):
+#   docker-compose down -v
+#
+# Access services:
+#   - API: http://localhost:8000
+#   - Web: http://localhost:3000
+#   - Airflow: http://localhost:8080 (admin/admin)
+#   - MLflow: http://localhost:5000
+#   - MinIO Console: http://localhost:9001 (minioadmin/minioadmin123)
+#   - Prometheus: http://localhost:9090
+#   - Grafana: http://localhost:3001 (admin/admin)

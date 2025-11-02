@@ -1,0 +1,163 @@
+{
+  "persona_id": "farmer_r30_hi",
+  "persona_name": "Rural Farmer - 30s - Hindi",
+  "description": "Small-scale farmer, 30 years old, seasonal income, low digital literacy, Hindi speaker from Jaunpur",
+
+  "demographics": {
+    "age": 30,
+    "gender": "male",
+    "district": "Jaunpur",
+    "state": "Uttar Pradesh",
+    "pincode": "222001",
+    "occupation": "farmer",
+    "household_size": 6,
+    "dependents": 4
+  },
+
+  "languages": ["hi", "bho"],
+  "preferred_language": "hi",
+
+  "income_profile": {
+    "income_mean": 12000,
+    "income_cadence": "seasonal",
+    "income_variance": 0.45,
+    "seasonality_params": {
+      "a1": 0.45,
+      "a2": 0.12,
+      "harvest_months": [3, 4, 10, 11],
+      "lean_months": [6, 7, 8, 9]
+    },
+    "income_sources": [
+      {"source": "crop_farming", "percentage": 70, "variability": "high"},
+      {"source": "dairy", "percentage": 20, "variability": "low"},
+      {"source": "daily_wage", "percentage": 10, "variability": "medium"}
+    ]
+  },
+
+  "financial_behavior": {
+    "savings_ratio": 0.08,
+    "current_savings": 15000,
+    "avg_transaction_amount": 2500,
+    "transaction_frequency": 4.2,
+    "payment_methods": ["cash", "upi"],
+    "banking_history_years": 3,
+    "has_bank_account": true,
+    "has_kisan_credit_card": true
+  },
+
+  "digital_profile": {
+    "digital_literacy": "low",
+    "smartphone_owner": true,
+    "device_type": "budget_android",
+    "internet_access": "2g_3g",
+    "preferred_channel": "ussd",
+    "secondary_channels": ["ivr", "agent"],
+    "app_usage_frequency": "weekly",
+    "comfortable_with": ["phone_calls", "sms", "ussd"],
+    "needs_assistance_with": ["app_navigation", "online_forms", "kyc"]
+  },
+
+  "trust_network": ["SHG", "local_agent", "bank_mitra", "cooperative_society"],
+
+  "risk_appetite": "low",
+
+  "financial_goals": [
+    {
+      "goal_type": "emergency_fund",
+      "priority": "high",
+      "target_amount": 50000,
+      "current_amount": 15000,
+      "timeline_months": 12,
+      "motivation": "Weather uncertainty, crop failure risk"
+    },
+    {
+      "goal_type": "child_education",
+      "priority": "high",
+      "target_amount": 200000,
+      "current_amount": 5000,
+      "timeline_months": 60,
+      "motivation": "Two children, ages 8 and 6, want them to complete college"
+    },
+    {
+      "goal_type": "house_repair",
+      "priority": "medium",
+      "target_amount": 100000,
+      "current_amount": 0,
+      "timeline_months": 24,
+      "motivation": "Roof leaks during monsoon"
+    }
+  ],
+
+  "product_preferences": {
+    "preferred_product_types": ["rd", "fd", "savings", "kisan_credit"],
+    "avoided_product_types": ["stocks", "mutual_funds"],
+    "features_valued": ["low_minimum", "flexible_withdrawal", "govt_backed", "simple_terms"],
+    "concerns": ["hidden_charges", "complex_documentation", "loss_of_principal"]
+  },
+
+  "barriers": {
+    "awareness": "Limited knowledge of financial products beyond basic savings",
+    "access": "Nearest bank branch 8 km away",
+    "affordability": "Monthly surplus only ₹1000-2000 after harvest",
+    "trust": "Previous bad experience with microfinance lender",
+    "literacy": "Can read Hindi slowly, difficulty with English forms"
+  },
+
+  "behavioral_insights": {
+    "decision_making_style": "consultative",
+    "influences": ["family_elders", "shg_leader", "bank_mitra"],
+    "information_sources": ["word_of_mouth", "local_agent", "radio", "whatsapp_groups"],
+    "typical_concerns": [
+      "Will I lose my money?",
+      "Can I withdraw if emergency?",
+      "How much paperwork?",
+      "Is government involved?"
+    ]
+  },
+
+  "typical_journey": {
+    "awareness_stage": "Hears about GramAdvisor from SHG leader at monthly meeting",
+    "consideration_stage": "Tries USSD after seeing demo on leader's phone",
+    "decision_stage": "Gets recommendation for Post Office RD, discusses with wife",
+    "action_stage": "Visits agent kiosk to complete KYC and open account",
+    "retention_stage": "Sets up ₹500/month RD, checks balance monthly via USSD"
+  },
+
+  "ml_features": {
+    "seasonality_index": 0.68,
+    "district_tier": 3,
+    "income_variance": 0.45,
+    "savings_ratio": 0.08,
+    "goal_completion_rate": 0.33,
+    "session_count_30d": 8,
+    "days_since_onboard": 45,
+    "channel_usage": {
+      "ussd": 0.7,
+      "mobile": 0.2,
+      "agent": 0.1
+    }
+  },
+
+  "recommended_products_priority": [
+    "prod-0001",
+    "prod-0005",
+    "prod-0002",
+    "prod-0009",
+    "prod-0003"
+  ],
+
+  "communication_preferences": {
+    "best_time_to_contact": "19:00-21:00",
+    "frequency": "weekly",
+    "tone": "respectful_simple",
+    "avoid": ["jargon", "english_terms", "pressure_tactics"]
+  },
+
+  "metadata": {
+    "created_at": "2025-10-15T10:00:00Z",
+    "updated_at": "2025-11-01T14:30:00Z",
+    "version": "1.0",
+    "validated_by": "field_research_team",
+    "based_on_interviews": 25
+  }
+}

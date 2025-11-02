@@ -1,0 +1,1099 @@
+openapi: 3.0.3
+info:
+  title: GramAdvisor API
+  description: |
+    **AI Financial Advisory Platform for Rural India**
+
+    Multi-channel platform providing personalized financial recommendations,
+    microlearning, calculators, and product discovery in 15+ languages.
+
+    ## Authentication
+    - OTP-based phone authentication
+    - JWT bearer tokens (15-min access, 7-day refresh)
+    - Rate limiting: 5 OTP/hour per phone, 100 req/min per user
+
+    ## Channels
+    - `mobile`: Android/iOS app
+    - `pwa`: Progressive web app
+    - `ussd`: USSD gateway (*123*01#)
+    - `ivr`: Interactive voice response
+    - `agent`: Agent kiosk tablet
+
+    ## Base URL
+    - Production: `https://api.gramadvisor.in/v1`
+    - Staging: `https://api-staging.gramadvisor.in/v1`
+    - Local: `http://localhost:8000/v1`
+
+  version: 0.1.0
+  contact:
+    name: GramAdvisor Support
+    email: support@gramadvisor.in
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: https://api.gramadvisor.in/v1
+    description: Production server
+  - url: https://api-staging.gramadvisor.in/v1
+    description: Staging server
+  - url: http://localhost:8000/v1
+    description: Local development
+
+tags:
+  - name: auth
+    description: Authentication and authorization
+  - name: users
+    description: User profiles and management
+  - name: recommendations
+    description: ML-powered financial recommendations
+  - name: products
+    description: Financial product catalog
+  - name: goals
+    description: User financial goals
+  - name: transactions
+    description: Payment transactions
+  - name: learning
+    description: Microlearning content
+  - name: calculators
+    description: Financial calculators
+  - name: feedback
+    description: User feedback and NPS
+
+paths:
+  /health:
+    get:
+      summary: Health check
+      operationId: healthCheck
+      tags: [system]
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: healthy
+                  version:
+                    type: string
+                    example: 0.1.0
+                  timestamp:
+                    type: string
+                    format: date-time
+
+  # ============================================================================
+  # AUTHENTICATION
+  # ============================================================================
+  /auth/otp:
+    post:
+      summary: Initiate OTP authentication
+      operationId: initiateOtp
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone, channel]
+              properties:
+                phone:
+                  type: string
+                  pattern: '^[6-9]\d{9}$'
+                  example: "9876543210"
+                  description: 10-digit Indian mobile number
+                channel:
+                  type: string
+                  enum: [mobile, pwa, ussd, ivr, agent]
+                  example: mobile
+                language:
+                  type: string
+                  default: hi
+                  example: hi
+      responses:
+        '200':
+          description: OTP sent successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  otp_id:
+                    type: string
+                    format: uuid
+                  expires_at:
+                    type: string
+                    format: date-time
+                  message:
+                    type: string
+                    example: "OTP sent to +91 98765xxxxx"
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /auth/verify:
+    post:
+      summary: Verify OTP and get JWT tokens
+      operationId: verifyOtp
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [otp_id, otp_code]
+              properties:
+                otp_id:
+                  type: string
+                  format: uuid
+                otp_code:
+                  type: string
+                  pattern: '^\d{6}$'
+                  example: "123456"
+      responses:
+        '200':
+          description: OTP verified, tokens issued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  access_token:
+                    type: string
+                  refresh_token:
+                    type: string
+                  token_type:
+                    type: string
+                    example: Bearer
+                  expires_in:
+                    type: integer
+                    example: 900
+                  user:
+                    $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/refresh:
+    post:
+      summary: Refresh access token
+      operationId: refreshToken
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refresh_token]
+              properties:
+                refresh_token:
+                  type: string
+      responses:
+        '200':
+          description: New access token issued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  access_token:
+                    type: string
+                  token_type:
+                    type: string
+                    example: Bearer
+                  expires_in:
+                    type: integer
+                    example: 900
+
+  # ============================================================================
+  # USERS
+  # ============================================================================
+  /users/{user_id}:
+    get:
+      summary: Get user profile
+      operationId: getUser
+      tags: [users]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: User profile retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    put:
+      summary: Update user profile
+      operationId: updateUser
+      tags: [users]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserProfileUpdate'
+      responses:
+        '200':
+          description: Profile updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+
+    delete:
+      summary: Delete user (GDPR)
+      operationId: deleteUser
+      tags: [users]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: User deleted successfully
+
+  # ============================================================================
+  # RECOMMENDATIONS
+  # ============================================================================
+  /recommendations:
+    post:
+      summary: Get personalized recommendations
+      operationId: getRecommendations
+      tags: [recommendations]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_id]
+              properties:
+                user_id:
+                  type: string
+                  format: uuid
+                context:
+                  type: object
+                  properties:
+                    channel:
+                      type: string
+                      enum: [mobile, pwa, ussd, ivr, agent]
+                    session_id:
+                      type: string
+                    goal_id:
+                      type: string
+                      format: uuid
+                    amount:
+                      type: number
+                    tenor_months:
+                      type: integer
+                limit:
+                  type: integer
+                  default: 5
+                  minimum: 1
+                  maximum: 20
+      responses:
+        '200':
+          description: Recommendations generated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecommendationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  # ============================================================================
+  # PRODUCTS
+  # ============================================================================
+  /products:
+    get:
+      summary: List financial products
+      operationId: listProducts
+      tags: [products]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [savings, fd, rd, insurance, loan, pension]
+        - name: provider
+          in: query
+          schema:
+            type: string
+        - name: min_amount
+          in: query
+          schema:
+            type: number
+        - name: max_amount
+          in: query
+          schema:
+            type: number
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        '200':
+          description: Product list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  products:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Product'
+                  total:
+                    type: integer
+                  limit:
+                    type: integer
+                  offset:
+                    type: integer
+
+  /products/{product_id}:
+    get:
+      summary: Get product details
+      operationId: getProduct
+      tags: [products]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: product_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Product details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ============================================================================
+  # GOALS
+  # ============================================================================
+  /goals:
+    get:
+      summary: List user goals
+      operationId: listGoals
+      tags: [goals]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: user_id
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [active, completed, abandoned]
+      responses:
+        '200':
+          description: Goals list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  goals:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Goal'
+
+    post:
+      summary: Create financial goal
+      operationId: createGoal
+      tags: [goals]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoalCreate'
+      responses:
+        '201':
+          description: Goal created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Goal'
+
+  /goals/{goal_id}:
+    get:
+      summary: Get goal details
+      operationId: getGoal
+      tags: [goals]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: goal_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Goal details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Goal'
+
+    put:
+      summary: Update goal progress
+      operationId: updateGoal
+      tags: [goals]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: goal_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                current_amount:
+                  type: number
+                status:
+                  type: string
+                  enum: [active, completed, abandoned]
+      responses:
+        '200':
+          description: Goal updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Goal'
+
+  # ============================================================================
+  # TRANSACTIONS
+  # ============================================================================
+  /transactions:
+    get:
+      summary: List user transactions
+      operationId: listTransactions
+      tags: [transactions]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: user_id
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+      responses:
+        '200':
+          description: Transaction list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  transactions:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Transaction'
+
+    post:
+      summary: Create transaction
+      operationId: createTransaction
+      tags: [transactions]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransactionCreate'
+      responses:
+        '201':
+          description: Transaction created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transaction'
+
+  # ============================================================================
+  # LEARNING
+  # ============================================================================
+  /learning/modules:
+    get:
+      summary: List learning modules
+      operationId: listLearningModules
+      tags: [learning]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: category
+          in: query
+          schema:
+            type: string
+            enum: [savings, investing, insurance, debt]
+        - name: difficulty
+          in: query
+          schema:
+            type: string
+            enum: [beginner, intermediate, advanced]
+        - name: language
+          in: query
+          schema:
+            type: string
+            default: hi
+      responses:
+        '200':
+          description: Learning modules list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  modules:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LearningModule'
+
+  /learning/modules/{module_id}/progress:
+    post:
+      summary: Update learning progress
+      operationId: updateLearningProgress
+      tags: [learning]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: module_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                user_id:
+                  type: string
+                  format: uuid
+                progress_pct:
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+                quiz_score:
+                  type: integer
+                status:
+                  type: string
+                  enum: [started, in_progress, completed]
+      responses:
+        '200':
+          description: Progress updated
+
+  # ============================================================================
+  # CALCULATORS
+  # ============================================================================
+  /calculators/sip:
+    post:
+      summary: SIP calculator
+      operationId: calculateSip
+      tags: [calculators]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [monthly_amount, years, expected_return]
+              properties:
+                monthly_amount:
+                  type: number
+                  example: 5000
+                years:
+                  type: integer
+                  example: 10
+                expected_return:
+                  type: number
+                  example: 0.12
+      responses:
+        '200':
+          description: SIP calculation result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total_investment:
+                    type: number
+                  future_value:
+                    type: number
+                  wealth_gain:
+                    type: number
+
+  /calculators/fd:
+    post:
+      summary: FD calculator
+      operationId: calculateFd
+      tags: [calculators]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [principal, rate, years]
+              properties:
+                principal:
+                  type: number
+                  example: 100000
+                rate:
+                  type: number
+                  example: 0.065
+                years:
+                  type: integer
+                  example: 5
+      responses:
+        '200':
+          description: FD calculation result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  maturity_amount:
+                    type: number
+                  interest_earned:
+                    type: number
+
+  # ============================================================================
+  # FEEDBACK
+  # ============================================================================
+  /feedback:
+    post:
+      summary: Submit user feedback
+      operationId: submitFeedback
+      tags: [feedback]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FeedbackCreate'
+      responses:
+        '201':
+          description: Feedback submitted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  feedback_id:
+                    type: string
+                    format: uuid
+
+# ==============================================================================
+# COMPONENTS
+# ==============================================================================
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    User:
+      type: object
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        phone:
+          type: string
+        preferred_language:
+          type: string
+        preferred_channel:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+
+    UserProfile:
+      type: object
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        phone:
+          type: string
+        name:
+          type: string
+        age:
+          type: integer
+        gender:
+          type: string
+        district:
+          type: string
+        occupation:
+          type: string
+        income_mean:
+          type: number
+        income_cadence:
+          type: string
+          enum: [daily, weekly, monthly, seasonal]
+        persona_id:
+          type: string
+        risk_appetite:
+          type: string
+        kyc_tier:
+          type: integer
+        preferred_language:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+
+    UserProfileUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        age:
+          type: integer
+        gender:
+          type: string
+        district:
+          type: string
+        occupation:
+          type: string
+        income_mean:
+          type: number
+        income_cadence:
+          type: string
+
+    Product:
+      type: object
+      properties:
+        product_id:
+          type: string
+        provider:
+          type: string
+        product_type:
+          type: string
+        product_name:
+          type: string
+        tenor_months:
+          type: integer
+        min_amount:
+          type: number
+        max_amount:
+          type: number
+        interest_rate:
+          type: number
+        risks:
+          type: array
+          items:
+            type: string
+        eligibility:
+          type: object
+        features:
+          type: array
+          items:
+            type: string
+        description:
+          type: string
+
+    RecommendationResponse:
+      type: object
+      properties:
+        rec_id:
+          type: string
+          format: uuid
+        recommendations:
+          type: array
+          items:
+            type: object
+            properties:
+              product_id:
+                type: string
+              product_name:
+                type: string
+              score:
+                type: number
+              provider:
+                type: string
+        explanation:
+          type: object
+          properties:
+            explanation_id:
+              type: string
+            rationale_text:
+              type: string
+            top_features:
+              type: array
+              items:
+                type: object
+                properties:
+                  name:
+                    type: string
+                  shap:
+                    type: number
+        model_version:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+
+    Goal:
+      type: object
+      properties:
+        goal_id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        goal_type:
+          type: string
+        goal_name:
+          type: string
+        target_amount:
+          type: number
+        current_amount:
+          type: number
+        progress_pct:
+          type: number
+        target_date:
+          type: string
+          format: date
+        status:
+          type: string
+        recommended_product_id:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+
+    GoalCreate:
+      type: object
+      required: [user_id, goal_type, goal_name, target_amount]
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        goal_type:
+          type: string
+        goal_name:
+          type: string
+        target_amount:
+          type: number
+        target_date:
+          type: string
+          format: date
+
+    Transaction:
+      type: object
+      properties:
+        transaction_id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        product_id:
+          type: string
+        transaction_type:
+          type: string
+        amount:
+          type: number
+        payment_method:
+          type: string
+        payment_status:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+
+    TransactionCreate:
+      type: object
+      required: [user_id, transaction_type, amount]
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        product_id:
+          type: string
+        goal_id:
+          type: string
+          format: uuid
+        transaction_type:
+          type: string
+        amount:
+          type: number
+        payment_method:
+          type: string
+
+    LearningModule:
+      type: object
+      properties:
+        module_id:
+          type: string
+        title:
+          type: string
+        content:
+          type: string
+        category:
+          type: string
+        difficulty:
+          type: string
+        duration_minutes:
+          type: integer
+        video_url:
+          type: string
+        sequence_order:
+          type: integer
+
+    FeedbackCreate:
+      type: object
+      required: [user_id, feedback_type]
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        feedback_type:
+          type: string
+          enum: [nps, rating, comment, bug_report]
+        nps_score:
+          type: integer
+          minimum: 0
+          maximum: 10
+        rating_score:
+          type: integer
+          minimum: 1
+          maximum: 5
+        rating_category:
+          type: string
+        comment:
+          type: string
+        context:
+          type: object
+
+  responses:
+    BadRequest:
+      description: Bad request
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: string
+              message:
+                type: string
+
+    Unauthorized:
+      description: Unauthorized
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: string
+                example: Unauthorized
+              message:
+                type: string
+
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: string
+                example: Not Found
+              message:
+                type: string
+
+    RateLimitError:
+      description: Rate limit exceeded
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: string
+                example: Rate Limit Exceeded
+              message:
+                type: string
+              retry_after:
+                type: integer
